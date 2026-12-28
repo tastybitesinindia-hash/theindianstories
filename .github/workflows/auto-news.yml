@@ -1,0 +1,57 @@
+name: theindianstories Copyright-Free Auto News
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: theindianstories-auto-news
+  cancel-in-progress: false
+
+jobs:
+  publish-news:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install required libraries
+        run: |
+          pip install requests beautifulsoup4 pillow
+
+      - name: Run theindianstories Bot
+        env:
+          BLOG_ID: ${{ secrets.BLOG_ID }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python bot.py
+
+      - name: Save History and Keepalive
+        if: always()
+        run: |
+          git config user.name "theindianstories Bot"
+          git config user.email "theindianstories-bot@https://github.com"
+          date -u > keepalive.txt
+          git add keepalive.txt
+          if [ -f posted_urls.json ]; then
+            git add posted_urls.json
+          fi
+          if ! git diff --staged --quiet; then
+            git commit -m "Hourly auto news update and keepalive"
+            git pull --rebase origin main
+            git push
+          fi
